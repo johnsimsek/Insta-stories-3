@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Viewer</title>
+
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+
+  body{
+    background: transparent;
+    font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial;
+    overflow:hidden;
+    padding: 0;
+  }
+
+  /* ✅ This is the key: viewer is a normal element with 9:16 height */
+  .viewer{
+    width: min(420px, 100%);
+    aspect-ratio: 9 / 16;
+    margin: 0 auto;
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+  }
+
+  /* BLUR BACKGROUND (inside card) */
+  .bg{
+    position:absolute;
+    inset:0;
+    background-size:cover;
+    background-position:center;
+    filter:blur(25px) brightness(0.6);
+    transform:scale(1.2);
+    z-index:0;
+  }
+
+  /* STORY IMAGE (inside card) */
+  .story{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:1;
+  }
+
+  .story img{
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    display:block;
+  }
+
+  /* PROGRESS BAR (inside card) */
+  .progress{
+    position:absolute;
+    top:10px;
+    left:10px;
+    right:10px;
+    display:flex;
+    gap:5px;
+    z-index:10;
+  }
+
+  .progress span{
+    flex:1;
+    height:3px;
+    background:rgba(255,255,255,.3);
+    overflow:hidden;
+  }
+
+  .progress span.active::after{
+    content:"";
+    display:block;
+    height:100%;
+    width:0%;
+    background:#fff;
+    animation:fill 5s linear forwards;
+  }
+
+  @keyframes fill{ to{width:100%} }
+
+  /* TAP AREAS (inside card) */
+  .tap{
+    position:absolute;
+    top:0;
+    bottom:0;
+    width:50%;
+    z-index:20;
+  }
+  .tap.left{left:0}
+  .tap.right{right:0}
+</style>
+</head>
+
+<body>
+
+<div class="viewer">
+  <div class="bg" id="bg"></div>
+  <div class="progress" id="progress"></div>
+
+  <div class="story">
+    <img id="storyImage" src="" alt="">
+  </div>
+
+  <div class="tap left"></div>
+  <div class="tap right"></div>
+</div>
+
+<script>
+const BASE_PATH = ""; // e.g. "images/"
+const EXTENSIONS = ["jpg","jpeg","png","webp"];
+const MAX_MISSES_IN_A_ROW = 3;
+const HARD_LIMIT = 500;
+
+const images = [];
+let detectIndex = 1;
+let misses = 0;
+
+let index = 0;
+let timer;
+
+const img = document.getElementById("storyImage");
+const bg  = document.getElementById("bg");
+const progress = document.getElementById("progress");
+
+function tryLoadOne(i, extIdx = 0){
+  if (i > HARD_LIMIT) return startViewerOrError();
+
+  if (extIdx >= EXTENSIONS.length) {
+    misses++;
+    if (images.length === 0 && i === 1) return startViewerOrError();
+    if (misses >= MAX_MISSES_IN_A_ROW) return startViewerOrError();
+    detectIndex++;
+    return tryLoadOne(detectIndex, 0);
+  }
+
+  const file = `${BASE_PATH}story${i}.${EXTENSIONS[extIdx]}`;
+  const test = new Image();
+
+  test.onload = () => {
+    images.push(file);
+    misses = 0;
+    detectIndex++;
+    tryLoadOne(detectIndex, 0);
+  };
+
+  test.onerror = () => tryLoadOne(i, extIdx + 1);
+  test.src = file;
+}
+
+function startViewerOrError(){
+  if (images.length > 0) showStory(0);
+  else alert("Resim bulunamadı! story1.jpg/png/webp kontrol et.");
+}
+
+function renderProgress(){
+  progress.innerHTML = "";
+  images.forEach((_, i) => {
+    const bar = document.createElement("span");
+    if (i < index) bar.style.background = "#fff";
+    if (i === index) bar.classList.add("active");
+    progress.appendChild(bar);
+  });
+}
+
+function showStory(i){
+  clearTimeout(timer);
+
+  index = (i + images.length) % images.length;
+
+  img.src = images[index];
+  bg.style.backgroundImage = `url(${images[index]})`;
+
+  renderProgress();
+  timer = setTimeout(() => showStory(index + 1), 5000);
+}
+
+document.querySelector(".tap.right").onclick = () => showStory(index + 1);
+document.querySelector(".tap.left").onclick  = () => showStory(index - 1);
+
+tryLoadOne(detectIndex);
+</script>
+
+</body>
+</html>
